@@ -24,7 +24,7 @@ const TOKEN_PAYLOAD_NAME = /^token-images\.([0-9a-f]{12})\.json$/;
 const TOKEN_MAP_ENTRY = /put\(\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\)/g;
 
 const TOKEN_IMAGE_URL =
-  /^https:\/\/api\.scryfall\.com\/cards\/([a-zA-Z0-9]+)\/([A-Za-z0-9+]+)\/?(?:en)?\/?\?format=image(?:&face=(front|back))?$/;
+  /^https:\/\/api\.scryfall\.com\/cards\/([a-zA-Z0-9]+)\/([^/?]+)\/?(?:en)?\/?\?format=image(?:&face=(front|back))?$/;
 
 const BULK_DATA_LIST = 'https://api.scryfall.com/bulk-data';
 
@@ -53,7 +53,9 @@ async function main() {
     scanned++;
     if (scanned % 200000 === 0) process.stdout.write(`\r  scanned ${scanned} card object(s)`);
 
-    const key = printingKey(card.set, card.collector_number);
+    const scryfallKey = printingKey(card.set, card.collector_number);
+    // XMage writes Scryfall's ★ and † collector-number suffixes as * and +; results are stored under XMage's key.
+    const key = wanted.has(scryfallKey) ? scryfallKey : printingKey(card.set, xmageNumber(card.collector_number));
 
     if (wanted.has(key) && !found.has(key)) {
       const images = card.image_uris ?? card.card_faces?.[0]?.image_uris;
@@ -64,7 +66,7 @@ async function main() {
       if (normal && crop) found.set(key, artist ? { n: normal, c: crop, a: artist } : { n: normal, c: crop });
     }
 
-    const tokenEntries = tokensByPrinting.get(key);
+    const tokenEntries = tokensByPrinting.get(scryfallKey);
     if (tokenEntries) {
       for (const { tokenKey, face } of tokenEntries) {
         if (foundTokens.has(tokenKey)) continue;
@@ -131,7 +133,8 @@ async function readWantedTokens() {
       unparsed++;
       continue;
     }
-    const [, set, number, face] = match;
+    const [, set, encodedNumber, face] = match;
+    const number = decodeURIComponent(encodedNumber);
     const tokenKey = rawKey.toLowerCase();
     const printing = printingKey(set, number);
     const list = byPrinting.get(printing) ?? [];
@@ -160,6 +163,10 @@ async function readWantedPrintings() {
     }
   }
   return wanted;
+}
+
+function xmageNumber(collectorNumber) {
+  return collectorNumber.replace(/★$/, '*').replace(/†$/, '+');
 }
 
 function printingKey(setCode, cardNumber) {

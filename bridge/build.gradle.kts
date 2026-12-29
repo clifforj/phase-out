@@ -15,7 +15,7 @@ val ktorVersion = "2.3.13"
 
 dependencies {
 
-    implementation("org.mage:mage-common:1.4.61")
+    implementation("org.mage:mage-common:1.4.64")
 
     implementation("io.ktor:ktor-server-core-jvm:$ktorVersion")
     implementation("io.ktor:ktor-server-cio-jvm:$ktorVersion")

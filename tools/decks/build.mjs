@@ -144,6 +144,25 @@ const DECKS = [
   ['World Shaper', 'eoc', 'world-shaper'],
   ['Blight Curse', 'ecc', 'blight-curse'],
 
+  ['Blame Game', 'mkc', 'blame-game'],
+  ['Deadly Disguise', 'mkc', 'deadly-disguise'],
+  ['Deep Clue Sea', 'mkc', 'deep-clue-sea'],
+  ['Revenant Recon', 'mkc', 'revenant-recon'],
+  ['Miracle Worker', 'dsc', 'miracle-worker'],
+  ['Dance of the Elements', 'ecc', 'dance-of-the-elements'],
+  ['Turtle Power!', 'tmc', 'turtle-power'],
+  ['Lorehold Spirit', 'soc', 'lorehold-spirit'],
+  ['Prismari Artistry', 'soc', 'prismari-artistry'],
+  ['Quandrix Unlimited', 'soc', 'quandrix-unlimited'],
+  ['Silverquill Influence', 'soc', 'silverquill-influence'],
+  ['Witherbloom Pestilence', 'soc', 'witherbloom-pestilence'],
+  ['Wakanda Forever', 'msc', 'wakanda-forever'],
+  ['Calling All Angels', 'fdc', 'calling-all-angels'],
+  ['Keen Engineering', 'fdc', 'keen-engineering'],
+  ['Reign of Dragons', 'fdc', 'reign-of-dragons'],
+  ['Tramplesaurus Rex', 'fdc', 'tramplesaurus-rex'],
+  ['Wretched Ranks', 'fdc', 'wretched-ranks'],
+  ['Multiverse Reforged', 'frc', 'multiverse-reforged'],
 ];
 
 const COMMANDER_DECK_SIZE = 100;
