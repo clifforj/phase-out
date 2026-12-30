@@ -1,4 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 import { GameStore, PASS_AHEAD_ACTIONS } from '../../../core/game-store';
 import { AbilityChoicePromptComponent } from './ability-choice-prompt.component';
 import { AmountPromptComponent } from './amount-prompt.component';
@@ -6,6 +12,7 @@ import { stripTags } from '../../../rules/text-format';
 import { ManaPromptComponent } from './mana-prompt.component';
 import { ManaTextComponent } from '../../../ui/mana-symbol.component';
 import { promptContext } from '../../../rules/prompt-actions';
+import { roomOptions } from '../../../rules/room-choice';
 import { TargetPromptComponent } from './target-prompt.component';
 
 @Component({
@@ -34,7 +41,11 @@ import { TargetPromptComponent } from './target-prompt.component';
           }
           @if (store.activeSkip(); as skip) {
             <p class="hint">
-              {{ skip === 'endOfTurn' ? 'skipping to end of turn' : 'skipping to my next turn' }}…
+              {{
+                skip === 'endOfTurn'
+                  ? 'skipping to end of turn'
+                  : 'skipping to my next turn'
+              }}…
             </p>
             <div class="controls">
               <button type="button" class="secondary" (click)="cancelSkip()">
@@ -46,6 +57,18 @@ import { TargetPromptComponent } from './target-prompt.component';
           <p class="headline">{{ headline() }}</p>
           @if (messageText(); as message) {
             <p class="message"><app-mana-text [text]="message" /></p>
+          }
+          @if (rooms().length) {
+            <ul class="rooms">
+              @for (room of rooms(); track room.name) {
+                <li class="room">
+                  <span class="room-name">{{ room.name }}</span>
+                  <span class="room-text"
+                    ><app-mana-text [text]="room.text"
+                  /></span>
+                </li>
+              }
+            </ul>
           }
           @if (subject(); as subject) {
             <p class="subject">
@@ -188,6 +211,44 @@ import { TargetPromptComponent } from './target-prompt.component';
       font-size: 0.78rem;
     }
 
+    .rooms {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .room {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      padding: 0.45rem 0.65rem 0.5rem;
+      border: 1px solid var(--line);
+      border-left: 3px solid oklch(0.7 0.14 55);
+      border-radius: 10px;
+      background: rgb(255 255 255 / 4%);
+    }
+
+    .room:nth-child(2) {
+      border-left-color: oklch(0.65 0.15 240);
+    }
+
+    .room-name {
+      font-family: var(--font-display);
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--fg);
+    }
+
+    .room-text {
+      color: var(--muted);
+      font-size: 0.75rem;
+      line-height: 1.35;
+    }
+
     .subject {
       margin: 0;
       color: var(--muted);
@@ -210,7 +271,9 @@ export class ActionBarComponent {
 
   readonly autoPayShownElsewhere = input(false);
 
-  protected readonly context = computed(() => promptContext(this.store.decision()));
+  protected readonly context = computed(() =>
+    promptContext(this.store.decision()),
+  );
 
   protected readonly headline = computed(() => {
     switch (this.context()) {
@@ -225,6 +288,10 @@ export class ActionBarComponent {
     }
   });
 
+  protected readonly rooms = computed(() =>
+    roomOptions(this.store.decision(), this.store.snapshot()),
+  );
+
   protected readonly subject = computed(() => {
     const p = this.store.decision();
     const subject = this.clean(p?.secondMessage);
@@ -235,7 +302,8 @@ export class ActionBarComponent {
   protected readonly messageText = computed(() => {
     const message = this.clean(this.store.decision()?.message);
     if (!message) return null;
-    const names = this.store.snapshot()?.players.map((player) => player.name) ?? [];
+    const names =
+      this.store.snapshot()?.players.map((player) => player.name) ?? [];
     return names.includes(message) ? null : message;
   });
 
@@ -245,7 +313,8 @@ export class ActionBarComponent {
 
     if (this.store.watchState() === 'over') return 'this game is over';
 
-    if (this.store.eliminated()) return 'you are out - watching the rest of the pod';
+    if (this.store.eliminated())
+      return 'you are out - watching the rest of the pod';
     const active = game.players.find((player) => player.isActive);
     if (active?.isMe) return 'your turn - waiting on the others…';
     const name = active?.name ?? game.activePlayerName;
