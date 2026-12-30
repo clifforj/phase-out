@@ -383,9 +383,26 @@ describe('manaSources', () => {
     expect(manaSources(board([tapped, quarter]))).toEqual([]);
   });
 
-  it('is empty when there is no board, or nothing XMage says is playable', () => {
+  it('is empty when there is no board', () => {
     expect(manaSources(null)).toEqual([]);
-    expect(manaSources(board([basic('l1', 'B')], { playable: [] }))).toEqual([]);
+  });
+
+  it('reads rules text when XMage sends no playable list (attack tax without priority)', () => {
+    const sources = manaSources(board([basic('l1', 'B')], { playable: [] }));
+    expect(sources.map((source) => source.objectId)).toEqual(['l1']);
+    expect(sources[0].letters).toEqual(['B']);
+  });
+
+  it('skips unlisted permanents once XMage sends a playable list', () => {
+    const game = board([basic('l1', 'B'), basic('l2', 'U')], {
+      playable: [playable('l1', ['{T}: Add {B}.'])],
+    });
+    expect(manaSources(game).map((source) => source.objectId)).toEqual(['l1']);
+  });
+
+  it('leaves out sources we already tried that XMage refused', () => {
+    const game = board([basic('l1', 'B'), basic('l2', 'U')], { playable: [] });
+    expect(manaSources(game, new Set(['l1'])).map((source) => source.objectId)).toEqual(['l2']);
   });
 });
 

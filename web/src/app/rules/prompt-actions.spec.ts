@@ -257,6 +257,12 @@ describe('actionableIds', () => {
     expect(actionableIds(p, new Set(['land-1']), game)).toEqual(new Set(['land-1']));
   });
 
+  it('at GAME_PLAY_MANA, drops rejected permanents', () => {
+    const p = prompt({ kind: 'GAME_PLAY_MANA' });
+    const ids = actionableIds(p, new Set(['a', 'b']), null, new Set(['b']));
+    expect([...ids]).toEqual(['a']);
+  });
+
   it('at GAME_PLAY_MANA, is the playable set (there is no selectable set for mana)', () => {
     const p = prompt({ kind: 'GAME_PLAY_MANA' });
     expect(actionableIds(p, new Set(['land-1', 'land-2']))).toEqual(new Set(['land-1', 'land-2']));

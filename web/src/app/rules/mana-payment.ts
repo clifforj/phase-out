@@ -113,21 +113,29 @@ function pays(need: ManaNeed, letter: ManaLetter): boolean {
   return need.letters.length === 0 || need.letters.includes(letter);
 }
 
-export function manaSources(game: GameStateView | null): ManaSource[] {
+export function manaSources(
+  game: GameStateView | null,
+  rejected: ReadonlySet<string> = NONE,
+): ManaSource[] {
   const me = game?.players.find((player) => player.isMe);
   if (!game || !me) return [];
   const playable = new Map(game.playable.map((entry) => [entry.objectId, entry]));
+  // XMage only sends the playable list to the player holding priority. When paying an attack
+  // tax (e.g. Ghostly Prison) during declare attackers that is not us, so the list is empty;
+  // fall back to each permanent's own rules text.
+  const unlisted = game.playable.length === 0;
   const identity = commanderIdentity(game);
 
   const sources: ManaSource[] = [];
   for (const permanent of me.battlefield) {
-    if (permanent.tapped) continue;
+    if (permanent.tapped || rejected.has(permanent.card.objectId)) continue;
     const entry = playable.get(permanent.card.objectId);
-    if (!entry) continue;
+    if (!entry && !unlisted) continue;
+    const texts = entry ? entry.abilityTexts : permanent.card.rules;
 
     const letters = new Set<ManaLetter>();
     let lifeCost = false;
-    for (const text of entry.abilityTexts) {
+    for (const text of texts) {
       const full = abilityText(text, permanent.card.rules);
       const produced = producedMana(full, identity);
       if (!produced) continue;
@@ -225,14 +233,17 @@ interface Assignment {
 
 const SEARCH_BUDGET = 20_000;
 
+const NONE: ReadonlySet<string> = new Set();
+
 export function manaPaymentPlan(
   prompt: PromptView | null,
   game: GameStateView | null,
+  rejected: ReadonlySet<string> = NONE,
 ): PaymentStep[] | null {
   const needs = unpaidManaCost(prompt);
   if (!needs) return null;
 
-  const resources = paymentResources(game);
+  const resources = paymentResources(game, rejected);
 
   const units: ManaNeed[] = [];
   for (const need of needs) {
@@ -255,7 +266,10 @@ function constraint(need: ManaNeed): number {
   return need.letters.length === 0 ? LETTERS.length + 1 : need.letters.length;
 }
 
-function paymentResources(game: GameStateView | null): Resource[] {
+function paymentResources(
+  game: GameStateView | null,
+  rejected: ReadonlySet<string>,
+): Resource[] {
   const me = game?.players.find((player) => player.isMe);
   const resources: Resource[] = [];
 
@@ -278,7 +292,7 @@ function paymentResources(game: GameStateView | null): Resource[] {
     });
   }
 
-  manaSources(game).forEach((source, index) => {
+  manaSources(game, rejected).forEach((source, index) => {
     resources.push({
       step: { kind: 'tap', objectId: source.objectId, label: `tap ${source.name}` },
       letters: source.letters,
