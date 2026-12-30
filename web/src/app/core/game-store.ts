@@ -135,7 +135,19 @@ export class GameStore {
 
   readonly orderingTriggers = this.triggerOrderRunner.orderingTriggers;
 
-  readonly manaPaymentPlan = computed(() => manaPaymentPlan(this.decision(), this.snapshot()));
+  /**
+   * Permanents we clicked to pay mana that XMage did not tap. It stays silent about these: it
+   * just re-sends the same prompt. Cleared when the cost changes or the payment ends.
+   */
+  readonly rejectedMana = signal<ReadonlySet<string>>(new Set());
+
+  private pendingManaClick: { objectId: string; cost: string } | null = null;
+
+  private rejectedCost: string | null = null;
+
+  readonly manaPaymentPlan = computed(() =>
+    manaPaymentPlan(this.decision(), this.snapshot(), this.rejectedMana()),
+  );
 
   readonly unpaidManaCost = computed(() => unpaidManaCostText(this.decision()));
 
@@ -320,6 +332,9 @@ export class GameStore {
   }
 
   activate(objectId: string): void {
+    const prompt = this.prompt();
+    this.pendingManaClick =
+      prompt?.kind === 'GAME_PLAY_MANA' ? { objectId, cost: unpaidManaCostText(prompt) } : null;
     this.act((gameId) => ({ type: 'activate', gameId, objectId }));
   }
 
@@ -394,6 +409,7 @@ export class GameStore {
     this.autoPass.clear();
     this.autoPayer.stop();
     this.triggerOrderRunner.stop();
+    this.clearRejectedMana();
     this.snapshot.set(null);
     this.prompt.set(null);
     this.result.set(null);
@@ -547,11 +563,34 @@ export class GameStore {
     if (this.watchState() !== 'over') this.watchState.set('watching');
   }
 
+  private trackRejectedMana(next: PromptView, game: GameStateView | null): void {
+    const clicked = this.pendingManaClick;
+    this.pendingManaClick = null;
+    const cost = next.kind === 'GAME_PLAY_MANA' ? unpaidManaCostText(next) : null;
+    if (cost === null || cost !== this.rejectedCost) this.clearRejectedMana();
+    if (cost === null || !clicked || clicked.cost !== cost) return;
+
+    const me = game?.players.find((player) => player.isMe);
+    const stillUntapped = me?.battlefield.some(
+      (permanent) => permanent.card.objectId === clicked.objectId && !permanent.tapped,
+    );
+    if (!stillUntapped) return;
+    this.rejectedCost = cost;
+    this.rejectedMana.update((all) => new Set([...all, clicked.objectId]));
+  }
+
+  private clearRejectedMana(): void {
+    this.rejectedCost = null;
+    this.pendingManaClick = null;
+    if (this.rejectedMana().size) this.rejectedMana.set(new Set());
+  }
+
   private onPromptFrame(frame: Extract<ServerFrame, { type: 'prompt' }>): void {
     const previousStackIds = this.snapshot()?.stack.map((c) => c.objectId) ?? [];
 
     const consequential = this.glanceEvents > this.glanceEventsAtLastPrompt;
     this.glanceEventsAtLastPrompt = this.glanceEvents;
+    this.trackRejectedMana(frame.prompt, frame.game ?? this.snapshot());
     this.prompt.set(frame.prompt);
     if (frame.game) this.applyGameSnapshot(frame.game);
 

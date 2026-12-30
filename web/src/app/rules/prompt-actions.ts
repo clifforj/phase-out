@@ -1,5 +1,6 @@
 import type { CardView, GameStateView, PromptView } from '../core/protocol';
 import type { SeatRef, ZoneKind, ZoneRef } from './zones';
+import { manaSources } from './mana-payment';
 import { triggerOrderPrompt } from './trigger-order';
 
 export type PromptContext = 'priority' | 'declare-attackers' | 'declare-blockers' | 'other';
@@ -59,6 +60,7 @@ export function actionableIds(
   prompt: PromptView | null,
   playableIds: ReadonlySet<string>,
   game: GameStateView | null = null,
+  rejected: ReadonlySet<string> = new Set(),
 ): Set<string> {
   if (!prompt) return new Set();
   switch (prompt.kind) {
@@ -72,7 +74,11 @@ export function actionableIds(
       ]);
     }
     case 'GAME_PLAY_MANA':
-      return new Set(playableIds);
+      return new Set(
+        [...playableIds, ...manaSources(game, rejected).map((source) => source.objectId)].filter(
+          (id) => !rejected.has(id),
+        ),
+      );
     case 'GAME_TARGET':
       return new Set(prompt.selectableTargets);
     default:

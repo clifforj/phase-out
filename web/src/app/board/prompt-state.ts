@@ -20,13 +20,20 @@ export class PromptState {
   ) {}
 
   readonly actionable = computed(() =>
-    actionableIds(this.store.decision(), this.store.playableIds(), this.store.snapshot()),
+    actionableIds(
+      this.store.decision(),
+      this.store.playableIds(),
+      this.store.snapshot(),
+      this.store.rejectedMana(),
+    ),
   );
   readonly chosen = computed(() => chosenIds(this.store.decision()));
 
-  readonly playableHighlight = computed(() =>
-    this.store.decision() ? this.store.playableIds() : EMPTY_IDS,
-  );
+  readonly playableHighlight = computed(() => {
+    const prompt = this.store.decision();
+    if (!prompt) return EMPTY_IDS;
+    return prompt.kind === 'GAME_PLAY_MANA' ? this.actionable() : this.store.playableIds();
+  });
 
   readonly cardChoice = computed(() => cardChoicePrompt(this.store.decision()));
   readonly triggerOrder = computed(() => triggerOrderPrompt(this.store.decision()));

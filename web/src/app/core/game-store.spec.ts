@@ -483,6 +483,52 @@ describe('GameStore', () => {
       expect(store.needsAction()).toBe(false);
     });
 
+    it('remembers a mana source XMage re-prompted without tapping, and forgets it when the cost changes', () => {
+      const { socket, store } = setUp();
+      seatAsPlayer(socket);
+      const land = (tapped: boolean) => ({ tapped, card: { objectId: 'land-1' } });
+      const game = (tapped: boolean) =>
+        ({
+          players: [{ isMe: true, battlefield: [land(tapped)] }],
+          playable: [],
+          stack: [],
+          combat: [],
+          myHand: [],
+        }) as unknown as GameStateView;
+      const pay = (cost: string, tapped: boolean) =>
+        socket.emit({
+          type: 'prompt',
+          gameId: 'g1',
+          game: game(tapped),
+          prompt: {
+            kind: 'GAME_PLAY_MANA',
+            message: `Pay ${cost}`,
+            required: false,
+            cards: [],
+            cards2: [],
+            selectableTargets: [],
+            chosenTargets: [],
+            choices: [],
+            amounts: [],
+            possibleAttackers: [],
+            possibleBlockers: [],
+            expects: ['activate', 'cancel'],
+          },
+        } as never);
+
+      pay('{2}', false);
+      store.activate('land-1');
+      pay('{2}', false);
+      expect([...store.rejectedMana()]).toEqual(['land-1']);
+
+      pay('{2}', false);
+      expect([...store.rejectedMana()]).toEqual(['land-1']);
+
+      store.activate('land-1');
+      pay('{1}', true);
+      expect(store.rejectedMana().size).toBe(0);
+    });
+
     it('does not clear the prompt for chooseTarget — a multi-target pick re-prompts with updated chosenTargets', () => {
       const { socket, store } = setUp();
       seatAsPlayer(socket);
